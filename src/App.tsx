@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Check, Trash2, Plus, Calendar, CheckCircle2, Circle } from 'lucide-react';
+import { Check, Trash2, Plus, Calendar, CheckCircle2, Circle, Download } from 'lucide-react';
 
 // --- Types ---
 interface Task {
@@ -68,6 +68,40 @@ export default function App() {
   const [tasks, setTasks] = useLocalStorage<Task[]>('kpi-tasks', []);
   const [lastOpenedDate, setLastOpenedDate] = useLocalStorage<string>('kpi-last-date', getTodayDateString());
   const [newTaskText, setNewTaskText] = useState('');
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isInstallable, setIsInstallable] = useState(false);
+
+  // --- PWA Install Logic ---
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: any) => {
+      // Prevent the mini-infobar from appearing on mobile
+      e.preventDefault();
+      // Stash the event so it can be triggered later.
+      setDeferredPrompt(e);
+      setIsInstallable(true);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+
+    // Show the install prompt
+    deferredPrompt.prompt();
+
+    // Wait for the user to respond to the prompt
+    const { outcome } = await deferredPrompt.userChoice;
+    console.log(`User response to the install prompt: ${outcome}`);
+
+    // We've used the prompt, and can't use it again, throw it away
+    setDeferredPrompt(null);
+    setIsInstallable(false);
+  };
 
   // --- Daily Auto-Reset Logic ---
   useEffect(() => {
@@ -124,8 +158,20 @@ export default function App() {
               <span>{formatDateDisplay()}</span>
             </div>
           </div>
-          <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-semibold">
-            {completedCount}/{totalCount} Selesai
+          <div className="flex items-center gap-2">
+            {isInstallable && (
+              <button
+                onClick={handleInstallClick}
+                className="bg-blue-600 text-white p-2 rounded-full shadow-md hover:bg-blue-700 transition-colors"
+                aria-label="Install App"
+                title="Install App"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            )}
+            <div className="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-semibold">
+              {completedCount}/{totalCount} Selesai
+            </div>
           </div>
         </div>
       </header>
